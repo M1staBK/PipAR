@@ -6,6 +6,7 @@ function el(tag,props,parent){const e=Object.assign(document.createElement(tag),
 
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
 let pixels=Math.min(devicePixelRatio,2);R.setPixelRatio(pixels);stage.prepend(R.domElement);
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(32,1,.1,60),cv=R.domElement;
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix()}
 addEventListener('resize',resize);
@@ -19,7 +20,7 @@ const UI={tab:'Body',scroll:{}};
 try{Object.assign(UI,JSON.parse(localStorage.getItem('pipui')))}catch(e){}
 let uiT=0;const saveUI=()=>{clearTimeout(uiT);uiT=setTimeout(()=>{try{localStorage.setItem('pipui',JSON.stringify(UI))}catch(e){}},300)};
 function goScene(){
-  const id=me.scene;world.load(id,me.turn,sceneFail);
+  const id=me.scene;world.blur(me.blur===undefined?.4:me.blur);world.load(id,me.turn,sceneFail);
   if(isMine(id))custom.show(id,im=>world.flat(im),()=>{if(me.scene==id){me.scene='studio';persist();world.load('studio');show()}});
   else custom.hide();
 }
@@ -127,8 +128,9 @@ function sceneTab(){
       el('h4',{textContent:label},panel);const r=el('input',{type:'range',min,max,step:(max-min)/100,value:mine.view[k],oninput:()=>{mine.view[k]=+r.value;custom.apply(yaw)},onchange:()=>custom.save(mine.id)},panel)}
     el('p',{},panel);el('button',{textContent:'Remove this picture',onclick:()=>ask('Remove this picture?',null,'Remove',()=>custom.remove(mine.id).then(()=>choose('studio'),()=>toast('Could not remove it')))},panel);
   }else if(me.scene!='studio'){el('h4',{textContent:'Turn the backdrop'},panel);
-    const s=el('input',{type:'range',min:0,max:1,step:.005,value:me.turn||0,oninput:()=>{me.turn=+s.value;persist();world.load(me.scene,me.turn)}},panel)}
-  el('p',{className:'note',textContent:'360° photos from Poly Haven (CC0). Your own pictures stay on this phone.'},panel);
+    const s=el('input',{type:'range',min:0,max:1,step:.005,value:me.turn||0,oninput:()=>{me.turn=+s.value;persist();world.load(me.scene,me.turn)}},panel);
+    el('h4',{textContent:'Background blur'},panel);const bl=el('input',{type:'range',min:0,max:1,step:.01,value:me.blur===undefined?.4:me.blur,oninput:()=>{me.blur=+bl.value;persist();world.blur(me.blur)}},panel)}
+  el('p',{className:'note',textContent:'Panoramas and ground textures from Poly Haven (CC0). Your own pictures stay on this phone.'},panel);
 }
 $('file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;toast('Adding your picture…');
@@ -149,7 +151,7 @@ panel.addEventListener('scroll',()=>{if(!filling&&panel.clientHeight){UI.scroll[
 function resume(){show()}
 
 // ---------- pet behaviour ----------
-let yaw=0,pitch=.08,zoom=1,aimY=0,ox=0,oy=0,vx=0,vy=0,sq=0,sqv=0,lean=0,leanv=0,flop=0,flopv=0,spin=0,hop=8;
+let yaw=0,pitch=.17,zoom=1,aimY=0,ox=0,oy=0,vx=0,vy=0,sq=0,sqv=0,lean=0,leanv=0,flop=0,flopv=0,spin=0,hop=8;
 let emo='happy',until=0,last=now(),mode=null,tx=0,ty=0,stroke=0,travel=0,pokes=[],fx0=0,told='',ac,tap0=0,inspect=false,autoSpin=false,view=null;
 const pointers=new Map();
 const status=$('status');
@@ -190,7 +192,7 @@ function up(e){if(!pointers.delete(e.pointerId))return;
   else if(mode=='touch'&&travel<14){const s=screenPos(),p=local(e),t=now();pokes=pokes.filter(x=>t-x<3).concat(t);sqv-=2.5;
     if(pokes.length>(cfg.nature=='Grumpy'?2:5))feel('angry',4);else if(p[1]<s.y-s.r*.25)feel('love',2);else if(p[1]>s.y+s.r*.15)feel('giggle',1.6);
     else if(cfg.nature=='Shy'){feel('surprised',1.2);leanv+=2}else{feel('happy',1.5);vy=3}}
-  else if(mode=='orbit'&&travel<10&&now()-tap0<.3&&!inspect&&!drawing){yaw=0;pitch=.08;zoom=1}
+  else if(mode=='orbit'&&travel<10&&now()-tap0<.3&&!inspect&&!drawing){yaw=0;pitch=.17;zoom=1}
   mode=pointers.size?'pinch':null}
 cv.onpointerup=cv.onpointercancel=up;
 
@@ -205,12 +207,12 @@ $('reset').onclick=()=>ask('Reset '+cfg.name+' to the classic look? Any drawing 
 nameBox.onchange=()=>{store.rename(me.id,nameBox.value);nameBox.value=cfg.name;nameBox.blur()};
 function setInspect(on){
   inspect=on;autoSpin=false;view=null;$('spin').className='';document.body.classList.toggle('inspect',on);
-  if(on){ox=oy=vx=vy=0;sq=0;feel('happy',0);$('done').textContent='↩ Back to '+tab}else{yaw=0;pitch=.08;zoom=1;faceAim=false}resize();if(!on)resume();
+  if(on){ox=oy=vx=vy=0;sq=0;feel('happy',0);$('done').textContent='↩ Back to '+tab}else{yaw=0;pitch=.17;zoom=1;faceAim=false}resize();if(!on)resume();
 }
 $('look').onclick=()=>setInspect(true);$('done').onclick=()=>setInspect(false);
 function setDraw(on){
   drawing=on;view=null;autoSpin=false;document.body.classList.toggle('draw',on);
-  if(on){ox=oy=vx=vy=0;sq=0;feel('happy',0);$('drawdone').textContent='↩ Back to '+tab;drawTools()}else{yaw=0;pitch=.08;zoom=1}resize();if(!on)resume();
+  if(on){ox=oy=vx=vy=0;sq=0;feel('happy',0);$('drawdone').textContent='↩ Back to '+tab;drawTools()}else{yaw=0;pitch=.17;zoom=1}resize();if(!on)resume();
 }
 function drawTools(){
   const st=paint.state,tools=$('tools'),inks=$('inks');tools.innerHTML='';inks.innerHTML='';
@@ -224,7 +226,7 @@ $('clear').onclick=()=>ask('Erase the whole drawing?',null,'Erase',()=>keep(pain
 $('mirror').onclick=()=>{paint.state.mirror=!paint.state.mirror;drawTools()};
 $('brush').oninput=()=>paint.state.size=+$('brush').value;
 $('hue').oninput=()=>{paint.state.color='#'+new THREE.Color().setHSL($('hue').value*.999,.75,.55).getHexString();$('ink').style.background=paint.state.color};
-$('flip').onclick=()=>{view={yaw:Math.round(yaw/Math.PI)*Math.PI+Math.PI,pitch:.08,zoom:1,face:0}};
+$('flip').onclick=()=>{view={yaw:Math.round(yaw/Math.PI)*Math.PI+Math.PI,pitch:.17,zoom:1,face:0}};
 // the phone's back button steps out of whatever is open
 window.goBack=()=>{
   if(!$('dialog').hidden){$('dialog').hidden=true;return true}
@@ -235,7 +237,7 @@ window.goBack=()=>{
   return false;
 };
 $('spin').onclick=()=>{autoSpin=!autoSpin;$('spin').className=autoSpin?'on':'';view=null};
-const VIEWS={front:[0,.08,1,0],side:[Math.PI/2,.08,1,0],back:[Math.PI,.14,1,0],top:[0,1.25,.95,0],face:[0,.03,1.75,.1]};
+const VIEWS={front:[0,.17,1,0],side:[Math.PI/2,.17,1,0],back:[Math.PI,.14,1,0],top:[0,1.25,.95,0],face:[0,.03,1.75,.1]};
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{autoSpin=false;$('spin').className='';const v=VIEWS[b.dataset.view];
   view={yaw:v[0]+Math.round((yaw-v[0])/(Math.PI*2))*Math.PI*2,pitch:v[1],zoom:v[2],face:v[3]}};
 
@@ -285,13 +287,14 @@ function frame(ms){
   face(t);
   if(t>fx0&&!still){const ch={love:'♥',sleepy:'z',angry:'💢',dizzy:'💫',eat:'✨',giggle:'♪'}[emo];if(ch){fx(ch);fx0=t+(emo=='sleepy'?1.3:.35)}}
   status.textContent=drawing?'Draw on the body · drag outside to turn':inspect?'Drag to turn · pinch to zoom':FEEL[emo][0]+' · joy '+Math.round(joy)+'%';
+  world.shadow.material.opacity=SETS[me.scene]?.55:1;
   world.shadow.position.set(G0.position.x,FLOOR+.005,G0.position.z);world.shadow.scale.setScalar(z*(P.A/.85)/(1+oy*.35));
   world.update(t,dt,C);
   if(isMine(me.scene))custom.apply(yaw);
   R.render(S,C);
   while(trash.length)disposePip(trash.pop());
   // slow phone: fewer fur layers and pixels, once
-  if(!lowered&&frames>240&&slow>36){lowered=true;QUALITY=.62;pixels=Math.min(pixels,1.4);R.setPixelRatio(pixels);resize();rebuild()}
+  if(!lowered&&frames>240&&slow>36){lowered=true;QUALITY=.62;R.shadowMap.enabled=false;world.set.lighten();pixels=Math.min(pixels,1.4);R.setPixelRatio(pixels);resize();rebuild()}
 }
 function face(t){
   const joyful=emo=='love'||emo=='giggle',asleep=emo=='sleepy'&&!inspect&&!drawing,blink=t%3.7<.13&&!drawing,closed=joyful||asleep;

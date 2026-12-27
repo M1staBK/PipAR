@@ -6,7 +6,7 @@ const uTime={value:0},uScale={value:1};
 const ART={canvas:Object.assign(document.createElement('canvas'),{width:512,height:256}),uni:{value:null}};
 ART.uni.value=new THREE.CanvasTexture(ART.canvas);
 Object.assign(ART.uni.value,{generateMipmaps:false,minFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,premultiplyAlpha:true});
-const G={ball:new THREE.SphereGeometry(1,40,30),hi:new THREE.SphereGeometry(1,72,54),mid:new THREE.SphereGeometry(1,40,28),
+const G={ball:new THREE.SphereGeometry(1,40,30),hi:new THREE.SphereGeometry(1,72,54),mid:new THREE.SphereGeometry(1,40,28),low:new THREE.SphereGeometry(1,16,12),
   cyl:new THREE.CylinderGeometry(1,1,1,32),cone:new THREE.ConeGeometry(1,1,20),tri:new THREE.ConeGeometry(1,1.4,3),torus:new THREE.TorusGeometry(1,.1,10,40),box:new THREE.BoxGeometry(1,1,1)};
 const SHARED=new Set(Object.values(G));
 
@@ -204,6 +204,7 @@ void main(){
 
 // ---------- builder ----------
 let QUALITY=1;
+const CASTER=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
 const featherQuad=(()=>{const g=new THREE.PlaneGeometry(1,1,2,4);g.translate(0,.5,0);return g})();
 function partUniforms(c,o){
   return{sc:{value:new THREE.Vector3(...o.scale)},shp:{value:new THREE.Vector4(...(o.shape||[2,0,0,0]))},zm:uScale,t:uTime,
@@ -216,6 +217,8 @@ function partUniforms(c,o){
 // A skinned blob: body, ear, limb, tail segment ...
 function blob(c,parent,o){
   const g=new THREE.Group();g.position.set(...o.pos||[0,0,0]);parent.add(g);
+  // invisible stand-in that casts this part's shadow, far cheaper than shadowing every hair
+  const caster=new THREE.Mesh(G.low,CASTER);caster.scale.set(...o.scale);caster.castShadow=true;caster.userData.caster=true;g.add(caster);
   const sk=SKINS[c.skin],u=partUniforms(c,o),big=o.scale[0]*o.scale[1]>.3;
   const lenK=(o.len===undefined?1:o.len)*c.flen;
   if(sk.fur){
@@ -244,8 +247,8 @@ function blob(c,parent,o){
   return g;
 }
 function solid(parent,col,pos,scale,rough,geo,extra){
-  const m=new THREE.Mesh(geo||G.ball,new THREE.MeshStandardMaterial(Object.assign({color:col,roughness:rough===undefined?.35:rough},extra)));
-  m.position.set(...pos);m.scale.set(...scale);parent.add(m);return m;
+  const m=new THREE.Mesh(geo||G.ball,new THREE.MeshStandardMaterial(Object.assign({color:col,roughness:rough===undefined?.35:rough,fog:false},extra)));
+  m.position.set(...pos);m.scale.set(...scale);m.castShadow=!(extra&&extra.transparent);parent.add(m);return m;
 }
 function tube(parent,pts,r,col,rough,extra){
   const geo=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),Math.max(12,pts.length*7),r,8);
@@ -530,7 +533,7 @@ function buildPip(c){
 
   // size of everything, used to frame the Pip on screen
   pip.updateMatrixWorld(true);const box=new THREE.Box3(),b=new THREE.Box3();
-  pip.traverse(m=>{if(!m.isMesh)return;const u=m.material.uniforms;
+  pip.traverse(m=>{if(!m.isMesh||m.userData.caster)return;const u=m.material.uniforms;
     if(u&&u.sc){const h=u.sc.value;b.min.copy(h).negate().multiplyScalar(1.08);b.max.copy(h).multiplyScalar(1.08)}
     else{if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();b.copy(m.geometry.boundingBox)}
     box.union(b.applyMatrix4(m.matrixWorld))});
@@ -545,7 +548,7 @@ function buildPip(c){
   return P;
 }
 function disposePip(P){
-  P.group.traverse(m=>{if(m.material)m.material.dispose();if(m.geometry&&!SHARED.has(m.geometry)&&m.geometry!==featherQuad&&!m.geometry.isInstancedBufferGeometry)m.geometry.dispose();
+  P.group.traverse(m=>{if(m.material&&m.material!==CASTER)m.material.dispose();if(m.geometry&&!SHARED.has(m.geometry)&&m.geometry!==featherQuad&&!m.geometry.isInstancedBufferGeometry)m.geometry.dispose();
     else if(m.geometry&&m.geometry.isInstancedBufferGeometry){
       // free only the per-instance buffers, the base mesh is shared
       m.geometry.index=null;delete m.geometry.attributes.position;m.geometry.dispose()}});

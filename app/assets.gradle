@@ -25,6 +25,19 @@ def PHOTOS = [
 ]
 def BASE = System.getenv('PIP_PHOTO_BASE') ?: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/'
 def THREE_URL = System.getenv('PIP_THREE_URL') ?: 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
+// ground photos (name used in assets/js/ground.js : Poly Haven texture, then a backup)
+def GROUNDS = [
+    grass : ['leafy_grass', 'grass_ground'],
+    dry   : ['sparse_grass', 'grass_ground'],
+    leaves: ['forest_leaves_02', 'forest_floor'],
+    forest: ['forrest_ground_01', 'forest_floor'],
+    sand  : ['coast_sand_02', 'sand_03'],
+    snow  : ['snow_02', 'sand_02'],
+    wood  : ['wooden_floor_01', 'raw_wooden_floor_01'],
+    planks: ['raw_wooden_floor_01', 'wooden_floor_01'],
+    rock  : ['rocks_ground_02', 'rocks_ground_01']
+]
+def API = System.getenv('PIP_API_BASE') ?: 'https://api.polyhaven.com/files/'
 def outDir = new File(project.buildDir, 'pipAssets')
 def cacheDir = new File(project.buildDir, 'pipDownloads')
 
@@ -106,6 +119,39 @@ tasks.register('fetchPipAssets') {
         }
         new File(scenes, 'index.js').text = "window.SCENE_LIST=[${done.join(',')}];\nwindow.SCENE_THUMBS={${thumbs.join(',')}};\n"
         println "Packed ${done.size()} of ${PHOTOS.size()} scenes"
+        def ground = new File(outDir, 'ground')
+        ground.mkdirs()
+        def got = 0
+        GROUNDS.each { key, slugs ->
+            for (slug in slugs) {
+                try {
+                    // ask the Poly Haven API where the 1k colour and relief maps are
+                    def info = new File(cacheDir, "${slug}.json")
+                    download(API + slug, info)
+                    def files = new groovy.json.JsonSlurper().parse(info)
+                    def uris = [:]
+                    [d: ['Diffuse', 'diff', 'col_1', 'Color'], n: ['nor_gl', 'Normal']].each { short_, names ->
+                        def map = names.collect { files[it] }.find { it != null }
+                        def url = map?.getAt('1k')?.getAt('jpg')?.getAt('url')
+                        if (url == null) { if (short_ == 'd') throw new IOException('no colour map'); return }
+                        def jpg = new File(cacheDir, "${slug}_${short_}.jpg")
+                        download(url, jpg)
+                        def img = ImageIO.read(jpg)
+                        if (img == null) { jpg.delete(); throw new IOException('not an image') }
+                        uris[short_] = dataUri(scaled(img, 1024, 1024), short_ == 'd' ? 0.85f : 0.82f)
+                    }
+                    def body = uris.collect { k, v -> "${k}:\"${v}\"" }.join(',')
+                    new File(ground, "${key}.js").text = "window.GROUND=window.GROUND||{};GROUND.${key}={${body}};\n"
+                    println "ground ${key}: ${slug}"
+                    got++
+                    break
+                } catch (Exception e) {
+                    logger.warn("ground ${key}: could not use ${slug} (${e.message})")
+                }
+            }
+        }
+        println "Packed ${got} of ${GROUNDS.size()} ground textures"
+        if (got < GROUNDS.size() / 2) throw new GradleException('Most ground texture downloads failed - run the build again')
         if (done.size() < PHOTOS.size() / 2) throw new GradleException('Most scene downloads failed - run the build again')
     }
 }
