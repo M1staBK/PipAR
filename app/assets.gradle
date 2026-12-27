@@ -1,0 +1,111 @@
+// Runs before every build: downloads the 3D library and the 360° scene photos (CC0, polyhaven.com),
+// shrinks the photos and packs them into the APK, so the app works offline and stays small.
+import javax.imageio.ImageIO
+import javax.imageio.IIOImage
+import javax.imageio.ImageWriteParam
+import javax.imageio.stream.MemoryCacheImageOutputStream
+import java.awt.image.BufferedImage
+import java.awt.RenderingHints
+
+// scene id (same as in assets/js/scene.js) : Poly Haven photo, then a backup
+def PHOTOS = [
+    meadow  : ['meadow_2', 'meadow'],
+    evening : ['evening_meadow', 'evening_field'],
+    park    : ['autumn_meadow', 'whipple_creek_regional_park_01'],
+    forest  : ['rainforest_trail', 'snowy_forest_path_02'],
+    garden  : ['symmetrical_garden_02', 'citrus_orchard_road'],
+    beach   : ['ingwe_beach_sunny', 'willards_beach'],
+    sunset  : ['venice_sunset', 'alkantstrand_sunrise'],
+    snow    : ['snowy_forest', 'snowy_field'],
+    lounge  : ['wooden_lounge', 'lythwood_lounge'],
+    room    : ['lythwood_room', 'anniversary_lounge'],
+    fireside: ['fireplace', 'solitude_interior'],
+    night   : ['rogland_clear_night', 'clarens_night_02'],
+    cave    : ['hikers_cave', 'sunset_in_the_chalk_quarry']
+]
+def BASE = System.getenv('PIP_PHOTO_BASE') ?: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/'
+def THREE_URL = System.getenv('PIP_THREE_URL') ?: 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
+def outDir = new File(project.buildDir, 'pipAssets')
+def cacheDir = new File(project.buildDir, 'pipDownloads')
+
+def download = { String url, File to ->
+    if (to.exists() && to.length() > 0) return
+    to.parentFile.mkdirs()
+    def c = new URL(url).openConnection()
+    c.setRequestProperty('User-Agent', 'PipAR-build/12 (personal virtual pet app, build-time asset fetch)')
+    c.connectTimeout = 30000
+    c.readTimeout = 180000
+    def tmp = new File(to.path + '.part')
+    c.inputStream.withCloseable { i -> tmp.withOutputStream { o -> o << i } }
+    if (!tmp.renameTo(to)) throw new IOException("could not save ${to.name}")
+}
+
+def scaled = { BufferedImage src, int w, int h ->
+    // halve repeatedly first: much smoother than one big jump
+    while (src.width >= w * 2) {
+        def half = new BufferedImage(src.width.intdiv(2), src.height.intdiv(2), BufferedImage.TYPE_INT_RGB)
+        def g = half.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+        g.drawImage(src, 0, 0, half.width, half.height, null)
+        g.dispose()
+        src = half
+    }
+    def out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+    def g = out.createGraphics()
+    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+    g.drawImage(src, 0, 0, w, h, null)
+    g.dispose()
+    return out
+}
+
+def dataUri = { BufferedImage img, float quality ->
+    def bytes = new ByteArrayOutputStream()
+    def writer = ImageIO.getImageWritersByFormatName('jpg').next()
+    def param = writer.defaultWriteParam
+    param.compressionMode = ImageWriteParam.MODE_EXPLICIT
+    param.compressionQuality = quality
+    def stream = new MemoryCacheImageOutputStream(bytes)
+    writer.output = stream
+    writer.write(null, new IIOImage(img, null, null), param)
+    stream.flush()
+    writer.dispose()
+    return 'data:image/jpeg;base64,' + bytes.toByteArray().encodeBase64().toString()
+}
+
+tasks.register('fetchPipAssets') {
+    outputs.dir(outDir)
+    outputs.upToDateWhen { false }
+    doLast {
+        System.setProperty('java.awt.headless', 'true')
+        def lib = new File(outDir, 'lib/three.min.js')
+        download(THREE_URL, lib)            // the app cannot run without it, so a failure stops the build
+
+        def scenes = new File(outDir, 'scenes')
+        scenes.mkdirs()
+        def done = []
+        def thumbs = []
+        PHOTOS.each { id, slugs ->
+            for (slug in slugs) {
+                try {
+                    def jpg = new File(cacheDir, "${slug}.jpg")
+                    download(BASE + slug + '.jpg', jpg)
+                    def img = ImageIO.read(jpg)
+                    if (img == null) { jpg.delete(); throw new IOException('not an image') }
+                    def big = scaled(img, 3072, 1536)
+                    img = null
+                    new File(scenes, "${id}.js").text = "window.PANO=window.PANO||{};PANO.${id}=\"${dataUri(big, 0.84f)}\";\n"
+                    def thumb = scaled(big.getSubimage(1024, 384, 1024, 768), 200, 150)
+                    thumbs << "${id}:\"${dataUri(thumb, 0.75f)}\""
+                    done << "\"${id}\""
+                    println "scene ${id}: ${slug}"
+                    break
+                } catch (Exception e) {
+                    logger.warn("scene ${id}: could not use ${slug} (${e.message})")
+                }
+            }
+        }
+        new File(scenes, 'index.js').text = "window.SCENE_LIST=[${done.join(',')}];\nwindow.SCENE_THUMBS={${thumbs.join(',')}};\n"
+        println "Packed ${done.size()} of ${PHOTOS.size()} scenes"
+        if (done.size() < PHOTOS.size() / 2) throw new GradleException('Most scene downloads failed - run the build again')
+    }
+}
