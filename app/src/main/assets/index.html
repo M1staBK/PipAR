@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Pip AR</title>
+<meta name="claude:search" content="A 3D furry teal creature called Pip that can be placed over the camera view or a photo. Drag to turn him, pinch to resize, tap to make him hop.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#cfd6e4;font-family:system-ui,sans-serif}
+video,#ph,canvas{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+canvas{touch-action:none}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;justify-content:center}
+button,label{font:600 15px system-ui;padding:12px 18px;border:0;border-radius:30px;background:#fff;color:#123}
+#msg{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;text-align:center;padding:12px;color:#123;text-shadow:0 0 6px #fff}
+</style></head><body>
+<video id="v" playsinline muted hidden></video><img id="ph" alt="" hidden>
+<div id="msg"></div>
+<div id="bar"><button id="ar">AR camera</button><label hidden>Use a photo<input id="f" type="file" accept="image/*" capture="environment" hidden></label></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(R.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(32,1,.1,50);
+C.position.set(0,.5,8);C.lookAt(0,0,0);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+S.add(new THREE.HemisphereLight(0xffffff,0x665544,.75));
+const sun=new THREE.DirectionalLight(0xfff1dd,.85);sun.position.set(-3,4,4);S.add(sun);
+const pip=new THREE.Group();S.add(pip);
+const SHELLS=28;
+const vs=`uniform float h,len,t;varying vec3 p,n,w;
+void main(){p=position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));
+n=normalize(mat3(modelMatrix)*(normal/vec3(dot(modelMatrix[0].xyz,modelMatrix[0].xyz),dot(modelMatrix[1].xyz,modelMatrix[1].xyz),dot(modelMatrix[2].xyz,modelMatrix[2].xyz))));
+vec4 q=modelMatrix*vec4(position,1.);
+q.xyz+=n*h*len+vec3(sin(t*2.+q.y*5.)*.012,-.6*len,0.)*h*h;
+w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`;
+const fs=`uniform float h;uniform vec3 col;varying vec3 p,n,w;
+float r(vec3 c){return fract(sin(dot(c,vec3(12.99,78.23,37.72)))*43758.55);}
+void main(){vec3 g=p*70.,c=floor(g);float k=r(c);
+if(h>0.&&(k<h||length(fract(g)-.5)>.85*(1.-h/(k+.001))+.15))discard;
+vec3 N=normalize(n),L=normalize(vec3(-.5,.65,.65)),V=normalize(cameraPosition-w);
+float d=clamp(dot(N,L)*.6+.4,0.,1.),rim=pow(1.-clamp(dot(N,V),0.,1.),2.5);
+vec3 o=col*(.3+.95*d)*(.5+.65*h)*(.85+.3*r(c+7.));
+o+=rim*h*(col*.5+.18)+pow(max(dot(N,normalize(L+V)),0.),18.)*h*.18;
+gl_FragColor=vec4(o,1.);}`;
+const time={value:0};
+const ball=new THREE.SphereGeometry(1,48,36);
+function fur(parent,col,pos,scale,len){
+  const g=new THREE.Group();g.position.set(...pos);parent.add(g);
+  for(let i=0;i<=SHELLS;i++){
+    const m=new THREE.Mesh(ball,new THREE.ShaderMaterial({vertexShader:vs,fragmentShader:fs,
+      uniforms:{h:{value:i/SHELLS},len:{value:len},t:time,col:{value:new THREE.Color(col)}}}));
+    m.scale.set(...scale);g.add(m);
+  }
+  return g;
+}
+function gloss(col,pos,scale,rough){
+  const m=new THREE.Mesh(ball,new THREE.MeshStandardMaterial({color:col,roughness:rough}));
+  m.position.set(...pos);m.scale.set(...scale);pip.add(m);return m;
+}
+const teal=0x249f98,cream=0xf0dcb0,coral=0xe86a58;
+fur(pip,teal,[0,0,0],[.82,.92,.7],.13);
+fur(pip,cream,[0,-.3,.28],[.55,.52,.48],.11);
+const arms=[],eyes=[];
+for(const s of [-1,1]){
+  const ear=fur(pip,teal,[s*.55,.95,0],[.17,.5,.11],.1);ear.rotation.z=-s*.55;
+  const a=new THREE.Group();a.position.set(s*.68,.02,.1);pip.add(a);
+  fur(a,teal,[s*.14,-.24,.05],[.15,.34,.15],.09).rotation.z=s*.55;arms.push(a);
+  fur(pip,coral,[s*.36,-.93,.22],[.25,.14,.34],.05);
+  eyes.push(gloss(0xf6f2ee,[s*.29,.3,.72],[.19,.22,.13],.25));
+  eyes.push(gloss(0x3a1d0c,[s*.28,.29,.825],[.125,.145,.05],.05));
+  eyes.push(gloss(0x050303,[s*.28,.29,.868],[.07,.085,.02],.05));
+  const sp=new THREE.Mesh(ball,new THREE.MeshBasicMaterial({color:0xffffff}));
+  sp.position.set(s*.28-.05,.35,.89);sp.scale.set(.028,.028,.012);pip.add(sp);eyes.push(sp);
+}
+gloss(0x1b1012,[0,.08,.83],[.09,.065,.06],.3);
+gloss(0x2a0d10,[0,-.1,.82],[.13,.05,.04],.6);
+const cv=document.createElement('canvas');cv.width=cv.height=128;
+const x=cv.getContext('2d'),gr=x.createRadialGradient(64,64,4,64,64,64);
+gr.addColorStop(0,'rgba(0,0,0,.45)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,128,128);
+const sh=new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));
+sh.rotation.x=-Math.PI/2;sh.position.y=-1.12;S.add(sh);
+let rot=0,zoom=1,hop=-9,moved=0,gap=0;const pts=new Map(),el=R.domElement;
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);if(!pts.size)moved=0;pts.set(e.pointerId,[e.clientX,e.clientY])};
+el.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;
+  moved+=Math.abs(e.clientX-o[0])+Math.abs(e.clientY-o[1]);
+  if(pts.size===1)rot+=(e.clientX-o[0])*.01;
+  pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(gap)zoom=Math.min(2,Math.max(.4,zoom*d/gap));gap=d;moved=99}};
+el.onpointerup=e=>{pts.delete(e.pointerId);gap=0;if(moved<8)hop=time.value};
+el.onpointercancel=e=>{pts.delete(e.pointerId);gap=0};
+const v=document.getElementById('v'),ph=document.getElementById('ph'),msg=document.getElementById('msg');
+document.getElementById('ar').onclick=async()=>{
+  try{v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    await v.play();v.hidden=false;ph.hidden=true;msg.textContent=''}
+  catch(e){msg.textContent='Live camera is blocked here. Use a photo instead.'}
+};
+document.getElementById('f').onchange=e=>{const f=e.target.files[0];if(!f)return;
+  if(v.srcObject){v.srcObject.getTracks().forEach(t=>t.stop());v.srcObject=null}
+  ph.src=URL.createObjectURL(f);ph.hidden=false;v.hidden=true;msg.textContent=''};
+R.setAnimationLoop(ms=>{
+  const t=time.value=ms/1000,j=t-hop,up=j<.6?Math.sin(j/.6*Math.PI)*.5:0;
+  pip.rotation.y=rot;pip.position.y=up;
+  const b=1+Math.sin(t*2)*.012;
+  pip.scale.set(zoom,zoom*b,zoom);sh.scale.setScalar(zoom*(1-up*.5));sh.position.y=-1.12*zoom;
+  arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*(up*2+Math.sin(t*2)*.04));
+  R.render(S,C);
+});
+</script></body></html>
