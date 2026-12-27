@@ -1,12 +1,32 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.CAMERA"/>
   <uses-permission android:name="android.permission.INTERNET"/>
-  <application android:label="Pip AR" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-    <activity android:name=".MainActivity" android:exported="true">
+  <application android:label="Pip AR" android:icon="@mipmap/ic_happy" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+    <activity android:name=".MainActivity" android:exported="true"/>
+    <activity-alias android:name=".Icon_happy" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_happy" android:enabled="true" android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
+    </activity-alias>
+    <activity-alias android:name=".Icon_love" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_love" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".Icon_sleepy" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_sleepy" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".Icon_sad" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_sad" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+    <receiver android:name=".MoodReceiver" android:exported="false"/>
   </application>
 </manifest>
