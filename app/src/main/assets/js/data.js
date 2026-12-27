@@ -2,7 +2,7 @@
 // Every customizable option, the defaults, and the inventory (up to 50 Pips).
 const SKINS={Fluffy:{fur:1,len:.085,shells:30,dens:80},Plush:{fur:1,len:.035,shells:18,dens:105},Silky:{fur:1,len:.17,shells:36,dens:95,flow:1.6},
 'Curly wool':{fur:2,len:.095,shells:28,dens:34,flow:.15},Spiky:{fur:3,len:.17,shells:32,dens:21,flow:.08},Velvet:{fur:1,len:.014,shells:10,dens:125},
-'Cow hide':{fur:1,len:.018,shells:12,dens:100},Feathers:{feather:1,fw:.16,fl:.29,count:360},'Downy chick':{fur:1,len:.13,shells:30,dens:46,flow:.2},
+'Cow hide':{fur:1,len:.018,shells:12,dens:100},Feathers:{feather:1,fw:.135,fl:.25,count:820},'Downy chick':{fur:1,len:.13,shells:30,dens:46,flow:.2},
 Scales:{surf:1},'Fish scales':{surf:2},Crocodile:{surf:3},'Pig skin':{surf:4},Frog:{surf:5},Elephant:{surf:6},Jelly:{surf:7},Vinyl:{surf:8},Knitted:{surf:9},Metal:{surf:10},Stone:{surf:11}};
 const PATTS=['Solid','Spots','Stripes','Patches','Tips','Two-tone','Cow','Tiger','Leopard','Giraffe','Socks','Mask','Galaxy','Freckled'];
 const SHAPES={Round:{},Pear:{taper:.2,belly:.08},Bean:{wide:.86,tall:1.12,belly:.1},Egg:{taper:.14,tall:1.1},Chunky:{wide:1.2,square:2.7,belly:.06},Cube:{square:4},Drop:{taper:.3,tall:1.08},Mochi:{wide:1.25,tall:.8,belly:.12},'Tiny head':{taper:.36}};
@@ -29,7 +29,7 @@ Wear:[['o','hat','Hat',['None','Bow','Top hat','Crown','Beanie','Cap','Wizard','
 Soul:[['o','nature','Personality',['Cheerful','Playful','Shy','Lazy','Grumpy']],['r','voice','Voice pitch',.55,1.7]],
 Scene:[]};
 
-const DEF={name:'Pip',shape:'Round',size:1,wide:1,tall:1,deep:1,taper:0,square:2,belly:0,puff:0,
+const DEF={art:'',name:'Pip',shape:'Round',size:1,wide:1,tall:1,deep:1,taper:0,square:2,belly:0,puff:0,
 skin:'Fluffy',flen:1,dense:1,bumpy:1,gloss:1,clump:1,fur:'#4fb8b0',bellyc:'#f4e2bd',bellyOn:'On',bellys:1,patt:'Solid',pcol:'#2f6f75',pscale:1,pamt:.5,pseed:0,
 eye:'Classic',ecount:'Two',iris:'#6a3b1c',odd:'Off',iris2:'#5a97e8',esize:1,ew:1,eh:1,egap:1,ehigh:1,etilt:0,irisz:1,pupil:1,lash:'Off',lids:0,
 brow:'None',browc:'#2f2b3a',bthick:1,blen:1,btilt:0,bhigh:0,nose:'Button',nosec:'#3a1c22',nsize:1,nwide:1,nhigh:0,mouth:'Smile',msize:1,mwide:1,mhigh:0,
@@ -51,6 +51,7 @@ function clean(c){
     if(d[0]=='o'&&!d[3].includes(o[k]))o[k]=DEF[k];
     if(d[0]=='r')o[k]=Math.min(d[4],Math.max(d[3],Number.isFinite(o[k])?o[k]:DEF[k]));
     if(d[0]=='c'&&!/^#[0-9a-f]{6}$/i.test(o[k]))o[k]=DEF[k];}
+  if(!o.art.startsWith('data:image/png;base64,'))o.art='';
   o.name=String(o.name).slice(0,16)||'Pip';return o;
 }
 

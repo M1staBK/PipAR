@@ -9,7 +9,9 @@ body{display:flex;flex-direction:column}
 canvas{display:block;touch-action:none}
 #stage>canvas{position:absolute;inset:0}
 header{position:absolute;top:8px;left:8px;right:8px;z-index:2;display:flex;flex-direction:column;gap:6px;pointer-events:none}
-header>div{display:flex;gap:6px;align-items:center}
+header>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+header>div+div button{padding:8px 11px}
+@media(max-width:380px){header>div+div{gap:4px}header>div+div button{padding:7px 9px;font-size:12px}}
 header>div>*{pointer-events:auto}
 #name{flex:1;min-width:0;font:700 22px sans-serif;background:none;border:0;color:#fff;text-shadow:0 1px 5px #000,0 0 2px #000;user-select:text;padding:4px}
 button{font:600 13px sans-serif;border:0;border-radius:20px;padding:8px 13px;background:#eee8f4;color:#221b30;flex:none}
@@ -41,6 +43,7 @@ input[type=range]{width:100%;accent-color:#6c4ee3;height:28px}
 .scene{padding:0;border-radius:12px;overflow:hidden;border:3px solid transparent;background:#eee8f4;display:flex;flex-direction:column}
 .scene.on{border-color:#6c4ee3}
 .scene img,.scene i{width:100%;height:52px;object-fit:cover;background:linear-gradient(#d9dbe8,#6d7190)}
+.scene.add i{display:flex;align-items:center;justify-content:center;font-size:24px;font-style:normal;color:#6c4ee3;background:#f6f4fa}
 .scene span{padding:5px 2px;font-size:11px;color:#221b30}
 #inv{position:fixed;inset:0;z-index:10;background:#f4f2f8;display:flex;flex-direction:column}
 .invhead{display:flex;justify-content:space-between;align-items:center;padding:14px}
@@ -56,6 +59,23 @@ input[type=range]{width:100%;accent-color:#6c4ee3;height:28px}
 .field{width:100%;box-sizing:border-box;margin-top:12px;padding:10px;font-size:17px;border:2px solid #ddd;border-radius:12px;user-select:text}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:30;background:#221b30;color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
 #toast.show{opacity:1}
+#backdrop,#backdrop img,#backdrop i{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+#backdrop img{object-fit:cover}
+#backdrop i{background:#000;opacity:0}
+button.wide{width:100%;margin-top:12px;padding:11px}
+#drawtop,#drawbar{position:absolute;left:8px;right:8px;z-index:4;display:none}
+#drawtop{top:8px;flex-wrap:wrap;gap:6px;justify-content:center}
+#drawbar{bottom:8px;background:#fffffff2;border-radius:18px;padding:8px 10px;flex-direction:column;gap:6px;box-shadow:0 2px 10px #0004}
+.strip{display:flex;gap:6px;overflow-x:auto;flex:none}
+.strip .sw{flex:none}
+.sw.cur{border-color:#221b30;border-width:3px}
+.line{display:flex;align-items:center;gap:8px;font-size:12px;color:#665}
+.line input{flex:1;min-width:0}
+#ink{width:24px;height:24px;border-radius:12px;border:2px solid #221b30;flex:none}
+body.draw #sheet,body.draw header{display:none}
+body.draw #drawtop{display:flex}
+body.draw #drawbar{display:flex}
+body.draw #status{display:none}
 #views{position:absolute;left:8px;right:8px;bottom:64px;display:none;flex-wrap:wrap;justify-content:center;gap:6px;z-index:2}
 body.play #sheet,body.inspect #sheet,body.inspect header{display:none}
 body.inspect #views{display:flex}
@@ -67,15 +87,22 @@ body.inspect #views{display:flex}
 </header>
 <div id="status"></div>
 <div id="views"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button><button data-view="top">Top</button><button data-view="face">Face</button><button id="spin">Spin</button><button id="done" class="on">Done</button></div>
+<div id="drawtop"><button id="undo">Undo</button><button id="clear">Clear</button><button id="mirror">Mirror</button><button id="flip">Other side</button><button id="drawdone" class="on">Done</button></div>
+<div id="drawbar"><div id="tools" class="strip"></div><div id="inks" class="strip"></div>
+<div class="line"><i id="ink"></i><input id="hue" class="hue" type="range" min="0" max="1" step=".005"></div>
+<div class="line">Size<input id="brush" type="range" min=".035" max=".3" step=".005"></div></div>
 </div>
 <div id="sheet"><div id="tabs"></div><div id="body"></div></div>
 <div id="inv" hidden></div>
 <div id="dialog" hidden></div>
 <div id="toast"></div>
+<input id="file" type="file" accept="image/*" hidden>
 <script src="lib/three.min.js"></script>
 <script src="scenes/index.js"></script>
 <script src="js/data.js"></script>
 <script src="js/model.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/paint.js"></script>
+<script src="js/custom.js"></script>
 <script src="js/app.js"></script>
 </body></html>

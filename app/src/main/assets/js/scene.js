@@ -5,14 +5,15 @@ const SCENES={studio:['Studio',''],meadow:['Meadow','petals'],evening:['Evening 
 garden:['Garden','petals'],beach:['Beach','dust'],sunset:['Venice sunset','dust'],snow:['Snowy forest','snow'],lounge:['Wooden lounge','dust'],
 room:['Lounge room','dust'],fireside:['Fireside','embers'],night:['Starry night','fireflies'],cave:["Hiker's cave",'fireflies']};
 const FLOOR=-1.35;
-const haveScene=id=>id=='studio'||(window.SCENE_LIST||[]).includes(id);
+const isMine=id=>String(id).startsWith('my:');
+const haveScene=id=>id=='studio'||isMine(id)||(window.SCENE_LIST||[]).includes(id);
 
 function makeWorld(R,scene,stage){
-  const u={map:{value:null},camPos:{value:new THREE.Vector3()},fw:{value:new THREE.Vector3()},rt:{value:new THREE.Vector3()},up:{value:new THREE.Vector3()},turn:{value:0}};
+  const u={map:{value:null},camPos:{value:new THREE.Vector3()},fw:{value:new THREE.Vector3()},rt:{value:new THREE.Vector3()},up:{value:new THREE.Vector3()},turn:{value:0},shift:{value:0}};
   const sky=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:u,
     vertexShader:`varying vec2 v;void main(){v=position.xy;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader:`precision highp float;uniform sampler2D map;uniform vec3 camPos,fw,rt,up;uniform float turn;varying vec2 v;
-    void main(){vec3 d=normalize(fw+rt*v.x+up*v.y);
+    fragmentShader:`precision highp float;uniform sampler2D map;uniform vec3 camPos,fw,rt,up;uniform float turn,shift;varying vec2 v;
+    void main(){vec3 d=normalize(fw+rt*v.x+up*(v.y+shift));
       const float F=${FLOOR.toFixed(2)},HC=4.6,RR=48.;vec3 c=vec3(0.,F+HC,0.),o=camPos-c;
       float b=dot(o,d),t=-b+sqrt(max(0.,b*b-dot(o,o)+RR*RR));
       if(d.y<0.){float tf=(F-camPos.y)/d.y;if(tf>0.)t=min(t,tf);}
@@ -66,15 +67,23 @@ function makeWorld(R,scene,stage){
     light({sky:tone(avg(0,13),.98*night),gnd:tone(avg(20,32),.55*night),sun:tone(spot,.94*night),dir});
   }
 
+  function flat(image){
+    const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.drawImage(image,0,0,16,16);
+    const d=x.getImageData(0,0,16,16).data,avg=(a,b)=>{const s=[0,0,0];for(let i=a*64;i<b*64;i+=4)for(let j=0;j<3;j++)s[j]+=d[i+j];return s.map(v=>v/(16*(b-a))/255)};
+    const tone=(rgb,lum)=>{const l=(rgb[0]+rgb[1]+rgb[2])/3||.01;return rgb.map(v=>Math.min(1.2,(v*.45+l*.55)*lum/l))};
+    const top=avg(0,7),bot=avg(9,16),dim=(top[0]+top[1]+top[2]+bot[0]+bot[1]+bot[2])/6<.22?.8:1;
+    light({sky:tone(top,.98*dim),gnd:tone(bot,.58*dim),sun:tone(top,.92*dim),dir:[-.4,.65,.65]});
+  }
   let current=null,img=null,token=0;
   function drop(){if(u.map.value){u.map.value.dispose();u.map.value=null}img=null}
   function load(id,turn,fail){
     u.turn.value=turn||0;
     if(!haveScene(id))id='studio';
     if(id==current&&(id=='studio'||img)){if(img)sample(img,u.turn.value);return}
-    current=id;const my=++token;particles(SCENES[id][1]);
+    current=id;const my=++token;particles(SCENES[id]?SCENES[id][1]:'');
     stage.style.background='radial-gradient(circle at 50% 40%,#d9dbe8,#6d7190)';
-    if(id=='studio'){drop();sky.visible=false;light(DEFAULT);return}
+    if(isMine(id))stage.style.background='#000';
+    if(id=='studio'||isMine(id)){drop();sky.visible=false;light(DEFAULT);return}
     const s=document.createElement('script');s.src='scenes/'+id+'.js';
     s.onerror=()=>{s.remove();if(my==token){current='studio';drop();sky.visible=false;light(DEFAULT);fail&&fail()}};
     s.onload=()=>{s.remove();const data=(window.PANO||{})[id];if(!data){s.onerror();return}delete window.PANO[id];
@@ -102,5 +111,5 @@ function makeWorld(R,scene,stage){
       if(k[6])parts.material.opacity=.65+Math.sin(t*3)*.25;
     }
   }
-  return{load,update,shadow,hideAll(h){sky.visible=!h&&current!='studio'&&!!img;shadow.visible=!h;if(parts)parts.visible=!h},get id(){return current}};
+  return{load,update,shadow,flat,shift(v){u.shift.value=v},hideAll(h){sky.visible=!h&&current!='studio'&&!!img;shadow.visible=!h;if(parts)parts.visible=!h},get id(){return current}};
 }
